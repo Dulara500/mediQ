@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
+import queueRouter from './routes/queue.js';
 
 const app = express();
 
@@ -28,6 +29,8 @@ app.get('/api/health', (_req, res) => {
     uptimeSeconds: Math.round(process.uptime()),
   });
 });
+
+app.use('/api/queue', queueRouter);
 
 // 404 handler
 app.use((req, res) => {
