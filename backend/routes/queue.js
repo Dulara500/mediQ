@@ -6,6 +6,10 @@ import {
   getActiveQueue,
   PATIENT_TYPES,
 } from '../models/queue.js';
+import {
+  ESTIMATION_DISCLAIMER,
+  getAverageConsultationMinutes,
+} from '../utils/waitingTime.js';
 
 const router = Router();
 
@@ -71,6 +75,11 @@ router.get('/', (req, res) => {
     ok: true,
     count: activeQueue.length,
     data: activeQueue,
+    meta: {
+      averageConsultationMinutes: getAverageConsultationMinutes(),
+      isApproximate: true,
+      note: ESTIMATION_DISCLAIMER,
+    },
   });
 });
 

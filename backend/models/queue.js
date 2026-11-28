@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { recalculateQueueEstimates } from '../utils/waitingTime.js';
 
 export const QUEUE_STATUSES = Object.freeze({
   WAITING: 'waiting',
@@ -37,13 +38,21 @@ export function isActivePatient(patient) {
 }
 
 /**
+ * Recalculate `patientsAhead` and `estimatedWaitingTime` for all entries in the queue.
+ */
+export function recalculateAll() {
+  return recalculateQueueEstimates(queueEntries, {
+    waitingStatus: QUEUE_STATUSES.WAITING,
+    inactiveStatuses: INACTIVE_STATUSES,
+  });
+}
+
+/**
  * Register a new patient at the end of the in-memory queue.
  * @param {{ name: string, department: string, type: string }} payload
  */
 export function createPatient({ name, department, type }) {
   sequenceCounter += 1;
-  const activeAhead = queueEntries.filter(isActivePatient).length;
-  const avgMinutes = Number(process.env.AVG_CONSULTATION_MINUTES) || 10;
 
   const patient = {
     id: randomUUID(),
@@ -53,11 +62,12 @@ export function createPatient({ name, department, type }) {
     queueNumber: formatQueueNumber(sequenceCounter),
     status: QUEUE_STATUSES.WAITING,
     arrivalTime: new Date().toISOString(),
-    patientsAhead: activeAhead,
-    estimatedWaitingTime: activeAhead * avgMinutes,
+    patientsAhead: 0,
+    estimatedWaitingTime: 0,
   };
 
   queueEntries.push(patient);
+  recalculateAll();
   return patient;
 }
 
@@ -114,8 +124,7 @@ export function callNextWaitingPatient(department) {
 
   nextPatient.status = QUEUE_STATUSES.IN_PROGRESS;
   nextPatient.calledAt = new Date().toISOString();
-  nextPatient.patientsAhead = 0;
-  nextPatient.estimatedWaitingTime = 0;
+  recalculateAll();
 
   return nextPatient;
 }
