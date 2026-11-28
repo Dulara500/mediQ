@@ -1,9 +1,12 @@
 import { Router } from 'express';
 import {
   callNextWaitingPatient,
+  cancelPatient,
+  completePatient,
   createPatient,
   findPatientById,
   getActiveQueue,
+  getQueueStatus,
   PATIENT_TYPES,
 } from '../models/queue.js';
 import {
@@ -83,6 +86,17 @@ router.get('/', (req, res) => {
   });
 });
 
+// GET /api/queue/status — Return current patient being served, waiting patients, and queue summary
+router.get('/status', (req, res) => {
+  const department = typeof req.query.department === 'string' ? req.query.department : undefined;
+  const status = getQueueStatus(department);
+
+  return res.json({
+    ok: true,
+    data: status,
+  });
+});
+
 // PATCH /api/queue/next — Call the next eligible waiting patient
 router.patch('/next', (req, res) => {
   const department =
@@ -107,6 +121,34 @@ router.patch('/next', (req, res) => {
     ok: true,
     message: `Called patient ${nextPatient.queueNumber}`,
     data: nextPatient,
+  });
+});
+
+// PATCH /api/queue/:id/complete — Mark a patient as completed
+router.patch('/:id/complete', (req, res) => {
+  const result = completePatient(req.params.id);
+  if (result.error) {
+    return res.status(result.statusCode).json({ ok: false, error: result.error });
+  }
+
+  return res.json({
+    ok: true,
+    message: `Patient ${result.patient.queueNumber} marked as completed`,
+    data: result.patient,
+  });
+});
+
+// PATCH /api/queue/:id/cancel — Cancel a queue entry
+router.patch('/:id/cancel', (req, res) => {
+  const result = cancelPatient(req.params.id);
+  if (result.error) {
+    return res.status(result.statusCode).json({ ok: false, error: result.error });
+  }
+
+  return res.json({
+    ok: true,
+    message: `Patient ${result.patient.queueNumber} cancelled`,
+    data: result.patient,
   });
 });
 

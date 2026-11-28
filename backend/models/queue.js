@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { recalculateQueueEstimates } from '../utils/waitingTime.js';
+import {
+  ESTIMATION_DISCLAIMER,
+  getAverageConsultationMinutes,
+  recalculateQueueEstimates,
+} from '../utils/waitingTime.js';
 
 export const QUEUE_STATUSES = Object.freeze({
   WAITING: 'waiting',
@@ -127,6 +131,92 @@ export function callNextWaitingPatient(department) {
   recalculateAll();
 
   return nextPatient;
+}
+
+/**
+ * Transition an active patient to an inactive terminal status ('completed' or 'cancelled')
+ * and recalculate waiting times for all remaining active patients.
+ * @param {string} id
+ * @param {'completed' | 'cancelled'} targetStatus
+ * @param {'completedAt' | 'cancelledAt'} timestampField
+ */
+function transitionToTerminalStatus(id, targetStatus, timestampField) {
+  const patient = findPatientById(id);
+  if (!patient) {
+    return { error: `Patient with id '${id}' not found`, statusCode: 404 };
+  }
+
+  if (INACTIVE_STATUSES.has(patient.status)) {
+    return {
+      error: `Cannot mark patient ${patient.queueNumber} as '${targetStatus}' because current status is '${patient.status}'`,
+      statusCode: 400,
+    };
+  }
+
+  patient.status = targetStatus;
+  patient[timestampField] = new Date().toISOString();
+  recalculateAll();
+
+  return { patient };
+}
+
+/**
+ * Mark a patient as completed and recalculate queue estimates.
+ * @param {string} id
+ */
+export function completePatient(id) {
+  return transitionToTerminalStatus(id, QUEUE_STATUSES.COMPLETED, 'completedAt');
+}
+
+/**
+ * Cancel a patient queue entry and recalculate queue estimates.
+ * @param {string} id
+ */
+export function cancelPatient(id) {
+  return transitionToTerminalStatus(id, QUEUE_STATUSES.CANCELLED, 'cancelledAt');
+}
+
+/**
+ * Build queue status overview: current patient being served, waiting patients, and summary metrics.
+ * @param {string} [department]
+ */
+export function getQueueStatus(department) {
+  const normalized = department ? department.trim().toLowerCase() : null;
+  const scoped = normalized
+    ? queueEntries.filter((entry) => entry.department.toLowerCase() === normalized)
+    : queueEntries;
+
+  const inProgressPatients = scoped.filter((e) => e.status === QUEUE_STATUSES.IN_PROGRESS);
+  const calledPatients = scoped.filter((e) => e.status === QUEUE_STATUSES.CALLED);
+  const waitingPatients = scoped.filter((e) => e.status === QUEUE_STATUSES.WAITING);
+  const completedCount = scoped.filter((e) => e.status === QUEUE_STATUSES.COMPLETED).length;
+  const cancelledCount = scoped.filter((e) => e.status === QUEUE_STATUSES.CANCELLED).length;
+
+  const currentPatient =
+    inProgressPatients[inProgressPatients.length - 1] ||
+    calledPatients[calledPatients.length - 1] ||
+    null;
+
+  const averageConsultationMinutes = getAverageConsultationMinutes();
+  const lastWaiting = waitingPatients[waitingPatients.length - 1];
+
+  return {
+    currentPatient,
+    waitingPatients,
+    summary: {
+      totalRegistered: scoped.length,
+      activeCount: inProgressPatients.length + calledPatients.length + waitingPatients.length,
+      waitingCount: waitingPatients.length,
+      calledCount: calledPatients.length,
+      inProgressCount: inProgressPatients.length,
+      completedCount,
+      cancelledCount,
+      averageConsultationMinutes,
+      estimatedMaxWaitMinutes: lastWaiting ? lastWaiting.estimatedWaitingTime : 0,
+      isApproximate: true,
+      note: ESTIMATION_DISCLAIMER,
+    },
+  };
 }
 
 /**
