@@ -83,16 +83,29 @@ export function getAllPatients() {
 }
 
 /**
+ * Normalize an optional department filter string; returns null when empty/whitespace.
+ * @param {string} [department]
+ * @returns {string | null}
+ */
+function normalizeDepartmentFilter(department) {
+  if (typeof department !== 'string') {
+    return null;
+  }
+  const trimmed = department.trim().toLowerCase();
+  return trimmed || null;
+}
+
+/**
  * Return active queue entries (waiting, called, or in_progress), optionally filtered by department.
  * @param {string} [department]
  */
 export function getActiveQueue(department) {
   const active = queueEntries.filter(isActivePatient);
-  if (!department) {
+  const normalized = normalizeDepartmentFilter(department);
+  if (!normalized) {
     return active;
   }
 
-  const normalized = department.trim().toLowerCase();
   return active.filter((entry) => entry.department.toLowerCase() === normalized);
 }
 
@@ -110,7 +123,7 @@ export function findPatientById(id) {
  * @param {string} [department]
  */
 export function callNextWaitingPatient(department) {
-  const normalized = department ? department.trim().toLowerCase() : null;
+  const normalized = normalizeDepartmentFilter(department);
 
   const nextPatient = queueEntries.find((entry) => {
     if (entry.status !== QUEUE_STATUSES.WAITING) {
@@ -181,7 +194,7 @@ export function cancelPatient(id) {
  * @param {string} [department]
  */
 export function getQueueStatus(department) {
-  const normalized = department ? department.trim().toLowerCase() : null;
+  const normalized = normalizeDepartmentFilter(department);
   const scoped = normalized
     ? queueEntries.filter((entry) => entry.department.toLowerCase() === normalized)
     : queueEntries;
