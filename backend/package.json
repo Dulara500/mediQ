@@ -1,17 +1,22 @@
 {
   "name": "mediq-backend",
   "version": "1.0.0",
-  "description": "MediQueue Smart Hospital Queue Management System - Backend API (in-memory MVP)",
-  "main": "server.js",
+  "description": "MediQ MERN MVP backend API (database-free initialization)",
+  "main": "src/server.js",
   "type": "module",
   "scripts": {
-    "dev": "node --watch server.js",
-    "start": "node server.js",
-    "test": "node --test tests/queue.test.js"
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2"
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "nodemon": "^3.1.14"
   }
 }
