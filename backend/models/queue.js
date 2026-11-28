@@ -69,11 +69,55 @@ export function getAllPatients() {
 }
 
 /**
+ * Return active queue entries (waiting, called, or in_progress), optionally filtered by department.
+ * @param {string} [department]
+ */
+export function getActiveQueue(department) {
+  const active = queueEntries.filter(isActivePatient);
+  if (!department) {
+    return active;
+  }
+
+  const normalized = department.trim().toLowerCase();
+  return active.filter((entry) => entry.department.toLowerCase() === normalized);
+}
+
+/**
  * Find a single patient entry by its unique ID.
  * @param {string} id
  */
 export function findPatientById(id) {
   return queueEntries.find((entry) => entry.id === id) || null;
+}
+
+/**
+ * Call the next waiting patient (FIFO), optionally within a specific department.
+ * Updates status to 'in_progress' and returns the updated patient, or null if none waiting.
+ * @param {string} [department]
+ */
+export function callNextWaitingPatient(department) {
+  const normalized = department ? department.trim().toLowerCase() : null;
+
+  const nextPatient = queueEntries.find((entry) => {
+    if (entry.status !== QUEUE_STATUSES.WAITING) {
+      return false;
+    }
+    if (normalized && entry.department.toLowerCase() !== normalized) {
+      return false;
+    }
+    return true;
+  });
+
+  if (!nextPatient) {
+    return null;
+  }
+
+  nextPatient.status = QUEUE_STATUSES.IN_PROGRESS;
+  nextPatient.calledAt = new Date().toISOString();
+  nextPatient.patientsAhead = 0;
+  nextPatient.estimatedWaitingTime = 0;
+
+  return nextPatient;
 }
 
 /**

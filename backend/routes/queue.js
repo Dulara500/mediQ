@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { createPatient, PATIENT_TYPES } from '../models/queue.js';
+import {
+  callNextWaitingPatient,
+  createPatient,
+  findPatientById,
+  getActiveQueue,
+  PATIENT_TYPES,
+} from '../models/queue.js';
 
 const router = Router();
 
@@ -52,6 +58,61 @@ router.post('/', (req, res) => {
   return res.status(201).json({
     ok: true,
     message: 'Patient registered to queue',
+    data: patient,
+  });
+});
+
+// GET /api/queue — Return the active queue (supports optional ?department=)
+router.get('/', (req, res) => {
+  const department = typeof req.query.department === 'string' ? req.query.department : undefined;
+  const activeQueue = getActiveQueue(department);
+
+  return res.json({
+    ok: true,
+    count: activeQueue.length,
+    data: activeQueue,
+  });
+});
+
+// PATCH /api/queue/next — Call the next eligible waiting patient
+router.patch('/next', (req, res) => {
+  const department =
+    typeof req.query.department === 'string'
+      ? req.query.department
+      : typeof req.body?.department === 'string'
+        ? req.body.department
+        : undefined;
+
+  const nextPatient = callNextWaitingPatient(department);
+  if (!nextPatient) {
+    return res.status(404).json({
+      ok: false,
+      error: department
+        ? `No waiting patients in queue for department '${department}'`
+        : 'No waiting patients in queue',
+      data: null,
+    });
+  }
+
+  return res.json({
+    ok: true,
+    message: `Called patient ${nextPatient.queueNumber}`,
+    data: nextPatient,
+  });
+});
+
+// GET /api/queue/:id — Return a particular patient's queue information
+router.get('/:id', (req, res) => {
+  const patient = findPatientById(req.params.id);
+  if (!patient) {
+    return res.status(404).json({
+      ok: false,
+      error: `Patient with id '${req.params.id}' not found`,
+    });
+  }
+
+  return res.json({
+    ok: true,
     data: patient,
   });
 });
